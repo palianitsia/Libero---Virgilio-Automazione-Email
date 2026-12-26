@@ -169,7 +169,6 @@ def _origin_da_url(url: str) -> str:
 async def salva_stato_con_proxy(context, auth_file: str, merge: bool = True):
     proxy_raw = _leggi_proxy_raw(auth_file)
 
-    # 1) Cookies dal context
     try:
         cookies = await context.cookies()
     except Exception as e:
@@ -179,7 +178,6 @@ async def salva_stato_con_proxy(context, auth_file: str, merge: bool = True):
     if merge:
         cookies = _merge_cookies(_leggi_cookies_esistenti(auth_file), cookies)
 
-    # 2) Origins / localStorage: cerca su TUTTE le pagine aperte
     origins = []
     for p in context.pages:
         try:
@@ -210,13 +208,11 @@ async def salva_stato_con_proxy(context, auth_file: str, merge: bool = True):
         except Exception:
             continue
 
-    # 2b) Se non ho trovato origins validi, NON azzero quelli del file
     if not origins:
         origins = _leggi_origins_esistenti(auth_file)
         if origins:
             print("ℹ️  Nessuna pagina valida: mantengo gli origins già salvati.")
 
-    # 3) Scrittura atomica
     data = {"cookies": cookies, "origins": origins, "proxy": proxy_raw}
     tmp_file = auth_file + ".tmp"
     try:
@@ -331,7 +327,6 @@ async def main():
 
     page = await context.new_page()
 
-    # Salvataggio ad ogni navigazione, agganciato a TUTTE le pagine (anche nuove tab)
     nav_save_lock = asyncio.Lock()
 
     async def _save_on_nav():
@@ -354,7 +349,6 @@ async def main():
             pass
 
     _attach_nav_listener(page)
-    # Nuove tab aperte dal sito (es. popup di login)
     context.on("page", lambda new_p: _attach_nav_listener(new_p))
 
     try:
@@ -385,9 +379,6 @@ async def main():
     browser.on("disconnected", _on_disconnected)
 
     try:
-        # Loop basato SOLO sullo stato del browser intero.
-        # Se l'utente chiude una tab (anche quella iniziale) lo script CONTINUA
-        # finché non chiude il browser o preme Ctrl+C.
         while not browser_closed.is_set():
             await asyncio.sleep(1)
         print("\n⏹️  Browser chiuso dall'utente.")
@@ -400,7 +391,6 @@ async def main():
         except Exception:
             pass
 
-        # Salvataggio finale con retry: se il context è chiuso, NON cancella il file
         saved = False
         for attempt in range(3):
             try:
